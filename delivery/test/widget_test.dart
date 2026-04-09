@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:delivery/main.dart';
 
 void main() {
-  testWidgets('home chat opens support and product order now opens payment', (
+  testWidgets('home chat opens support and product order now opens additions', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(430, 932);
@@ -45,6 +45,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsLabel('Pagar pedido'), findsOneWidget);
+    expect(find.bySemanticsLabel('Tomato'), findsOneWidget);
+    expect(find.bySemanticsLabel('Ordenar ahora'), findsOneWidget);
   });
 }

@@ -1,8 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/painting.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  PaintingBinding.instance.imageCache.maximumSize = 4;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 24 << 20;
   runApp(const FoodDesignApp());
 }
 
@@ -99,6 +103,7 @@ class _FoodDesignFlowState extends State<FoodDesignFlow> {
     setState(() {
       _currentScreen = screen;
     });
+    _clearImageCache();
     _syncScreenState(screen);
     if (screen == AppScreen.splash) {
       _startSplashTimer();
@@ -114,6 +119,7 @@ class _FoodDesignFlowState extends State<FoodDesignFlow> {
     setState(() {
       _currentScreen = screen;
     });
+    _clearImageCache();
     _syncScreenState(screen);
     _splashTimer?.cancel();
   }
@@ -124,10 +130,15 @@ class _FoodDesignFlowState extends State<FoodDesignFlow> {
       setState(() {
         _currentScreen = previousScreen;
       });
+      _clearImageCache();
       _syncScreenState(previousScreen);
       return;
     }
     _replaceWith(fallback);
+  }
+
+  void _clearImageCache() {
+    PaintingBinding.instance.imageCache.clear();
   }
 
   void _syncScreenState(AppScreen screen) {
@@ -287,32 +298,47 @@ class _FoodDesignFlowState extends State<FoodDesignFlow> {
           child: Center(
             child: AspectRatio(
               aspectRatio: _designWidth / _designHeight,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.asset(
-                    spec.assetPath,
-                    key: const Key('figma-screen'),
-                    fit: BoxFit.cover,
-                    filterQuality: FilterQuality.high,
-                  ),
-                  for (final hotspot in spec.hotspots)
-                    Positioned(
-                      left: hotspot.left * _designWidth,
-                      top: hotspot.top * _designHeight,
-                      width: hotspot.width * _designWidth,
-                      height: hotspot.height * _designHeight,
-                      child: Semantics(
-                        button: true,
-                        label: hotspot.label,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.translucent,
-                          onTap: () => _handleHotspotTap(hotspot),
-                          child: const SizedBox.expand(),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final actualWidth = constraints.maxWidth;
+                  final actualHeight = constraints.maxHeight;
+                  final devicePixelRatio = MediaQuery.of(context).devicePixelRatio;
+                  final targetWidth = (actualWidth * devicePixelRatio).round();
+                  final targetHeight = (actualHeight * devicePixelRatio).round();
+
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      IgnorePointer(
+                        child: Image.asset(
+                          spec.assetPath,
+                          key: const Key('figma-screen'),
+                          fit: BoxFit.cover,
+                          cacheWidth: targetWidth > 0 ? targetWidth : null,
+                          cacheHeight: targetHeight > 0 ? targetHeight : null,
+                          filterQuality: FilterQuality.low,
+                          excludeFromSemantics: true,
                         ),
                       ),
-                    ),
-                ],
+                      for (final hotspot in spec.hotspots)
+                        Positioned(
+                          left: hotspot.left * actualWidth,
+                          top: hotspot.top * actualHeight,
+                          width: hotspot.width * actualWidth,
+                          height: hotspot.height * actualHeight,
+                          child: Semantics(
+                            button: true,
+                            label: hotspot.label,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => _handleHotspotTap(hotspot),
+                              child: const SizedBox.expand(),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -873,8 +899,7 @@ class _FoodDesignFlowState extends State<FoodDesignFlow> {
           value: 1,
         ),
         ScreenHotspot(
-          action: HotspotAction.navigate,
-          destination: AppScreen.payment,
+          action: HotspotAction.customizeSelectedProduct,
           left: 0.36,
           top: 0.86,
           width: 0.58,
